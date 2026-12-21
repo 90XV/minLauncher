@@ -1,6 +1,7 @@
 package com.minlauncher.app
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,18 +16,27 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.minlauncher.app.model.ThemeMode
-import com.minlauncher.app.ui.HomeScreen
+import com.minlauncher.app.ui.LauncherPagerScreen
 import com.minlauncher.app.ui.LauncherViewModel
 import com.minlauncher.app.ui.theme.MinLauncherTheme
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
+    private val returnHomeTick = mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            returnHomeTick.intValue += 1
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,10 +66,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val openBookLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.openPickedBook(uri)
+                }
+            }
+
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        viewModel.refreshSystemSignals()
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> viewModel.refreshSystemSignals()
+                        Lifecycle.Event.ON_STOP -> viewModel.trimReaderMemory()
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -84,8 +104,9 @@ class MainActivity : ComponentActivity() {
             }
 
             MinLauncherTheme(themeMode = uiState.preferences.themeMode) {
-                HomeScreen(
+                LauncherPagerScreen(
                     uiState = uiState,
+                    returnHomeTick = returnHomeTick.intValue,
                     onLaunchApp = viewModel::launchApp,
                     onOpenClock = viewModel::openClockApp,
                     onOpenCalendar = viewModel::openCalendarApp,
@@ -108,7 +129,17 @@ class MainActivity : ComponentActivity() {
                         calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                     },
                     onOpenUsageAccess = viewModel::openUsageAccessSettings,
-                    onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings
+                    onOpenDefaultLauncher = viewModel::openDefaultLauncherSettings,
+                    onSetAddonPlacement = viewModel::setAddonPlacement,
+                    onPickBookFile = {
+                        openBookLauncher.launch(arrayOf("application/pdf", "application/epub+zip"))
+                    },
+                    onSelectRecentBook = viewModel::selectRecentBook,
+                    onRemoveRecentBook = viewModel::removeRecentBook,
+                    onUpdateBookPosition = viewModel::updateBookPosition,
+                    onSetReaderFontSize = viewModel::setReaderFontSize,
+                    onTogglePdfInvert = viewModel::setPdfInvertInDark,
+                    onTrimReaderMemory = viewModel::trimReaderMemory
                 )
             }
         }

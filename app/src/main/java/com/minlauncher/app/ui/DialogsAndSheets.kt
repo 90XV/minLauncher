@@ -30,9 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minlauncher.app.data.AppSearch
 import com.minlauncher.app.data.ReminderMerger
 import com.minlauncher.app.data.TopAppsResolver
+import com.minlauncher.app.model.AddonCatalog
+import com.minlauncher.app.model.AddonId
 import com.minlauncher.app.model.AppEntry
+import com.minlauncher.app.model.SwipeSide
 import com.minlauncher.app.model.ThemeMode
 import com.minlauncher.app.model.TopAppsMode
 import com.minlauncher.app.model.TopSlot
@@ -123,7 +127,7 @@ fun AppPickerSheet(
     val palette = LocalMinPalette.current
     var query by remember { mutableStateOf("") }
     val filtered = remember(apps, query) {
-        if (query.isBlank()) apps else apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+        AppSearch.filterAndRank(apps, emptySet(), query)
     }
 
     ModalBottomSheet(
@@ -289,7 +293,8 @@ fun SettingsSheet(
     onRequestCalendarPermission: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenDefaultLauncher: () -> Unit,
-    onUnhideApp: (String) -> Unit
+    onUnhideApp: (String) -> Unit,
+    onSetAddonPlacement: (AddonId, SwipeSide?) -> Unit
 ) {
     val palette = LocalMinPalette.current
     val prefs = uiState.preferences
@@ -434,6 +439,41 @@ fun SettingsSheet(
                         )
                         TextButton(onClick = { onUnhideApp(hiddenApp.componentKey) }) {
                             Text("Unhide", color = palette.primaryText)
+                        }
+                    }
+                }
+            }
+
+            item {
+                HorizontalDivider(color = palette.divider)
+                Spacer(modifier = Modifier.height(8.dp))
+                SectionHeading("Add-ons (Swipe Pages)")
+                AddonCatalog.all.forEach { descriptor ->
+                    val currentSide = prefs.installedAddons.firstOrNull { it.id == descriptor.id }?.side
+                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Text(descriptor.title, fontSize = 14.sp, color = palette.primaryText)
+                        Text(
+                            text = when (currentSide) {
+                                SwipeSide.LEFT -> "Active · Swipe left from Home"
+                                SwipeSide.RIGHT -> "Active · Swipe right from Home"
+                                null -> descriptor.description
+                            },
+                            fontSize = 12.sp,
+                            color = palette.mutedText
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ThemeOptionButton("Off", currentSide == null) {
+                                onSetAddonPlacement(descriptor.id, null)
+                            }
+                            ThemeOptionButton("Left", currentSide == SwipeSide.LEFT) {
+                                onSetAddonPlacement(descriptor.id, SwipeSide.LEFT)
+                            }
+                            ThemeOptionButton("Right", currentSide == SwipeSide.RIGHT) {
+                                onSetAddonPlacement(descriptor.id, SwipeSide.RIGHT)
+                            }
                         }
                     }
                 }

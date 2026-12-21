@@ -7,9 +7,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.minlauncher.app.model.AddonId
+import com.minlauncher.app.model.BookProgress
+import com.minlauncher.app.model.InstalledAddon
 import com.minlauncher.app.model.LauncherPreferences
+import com.minlauncher.app.model.ReaderPreferences
 import com.minlauncher.app.model.ReminderItem
 import com.minlauncher.app.model.ReminderSource
+import com.minlauncher.app.model.SwipeSide
 import com.minlauncher.app.model.ThemeMode
 import com.minlauncher.app.model.TopAppsMode
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +40,8 @@ class PreferencesRepository(private val context: Context) {
         val HIDDEN_APPS = stringPreferencesKey("hidden_apps_json")
         val LAUNCH_COUNTS = stringPreferencesKey("launch_counts_json")
         val LOCAL_REMINDERS = stringPreferencesKey("local_reminders_json")
+        val INSTALLED_ADDONS = stringPreferencesKey("installed_addons_json")
+        val READER_PREFS = stringPreferencesKey("reader_prefs_json")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = context.dataStore.data.map { prefs ->
@@ -47,7 +54,9 @@ class PreferencesRepository(private val context: Context) {
             pinnedSlots = decodeOrDefault(prefs[Keys.PINNED_SLOTS], emptyMap()),
             hiddenApps = decodeOrDefault(prefs[Keys.HIDDEN_APPS], emptySet()),
             localLaunchCounts = decodeOrDefault(prefs[Keys.LAUNCH_COUNTS], emptyMap()),
-            localReminders = decodeOrDefault(prefs[Keys.LOCAL_REMINDERS], emptyList())
+            localReminders = decodeOrDefault(prefs[Keys.LOCAL_REMINDERS], emptyList()),
+            installedAddons = decodeOrDefault(prefs[Keys.INSTALLED_ADDONS], emptyList()),
+            readerPreferences = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
         )
     }
 
@@ -174,6 +183,90 @@ class PreferencesRepository(private val context: Context) {
             if (pruned.size != list.size) {
                 prefs[Keys.LOCAL_REMINDERS] = json.encodeToString(pruned)
             }
+        }
+    }
+
+    suspend fun setAddonPlacement(id: AddonId, side: SwipeSide?) {
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault<List<InstalledAddon>>(prefs[Keys.INSTALLED_ADDONS], emptyList())
+                .filterNot { it.id == id || (side != null && it.side == side) }
+                .toMutableList()
+            if (side != null) {
+                current.add(InstalledAddon(id = id, side = side))
+            }
+            prefs[Keys.INSTALLED_ADDONS] = json.encodeToString(current)
+        }
+    }
+
+    suspend fun selectOrAddBook(book: BookProgress) {
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
+            val existing = current.recentBooks.firstOrNull { it.uriString == book.uriString }
+            val merged = (existing ?: book).copy(
+                title = book.title,
+                format = book.format,
+                totalPages = if (book.totalPages > 0) book.totalPages else (existing?.totalPages ?: 0),
+                lastOpenedAt = System.currentTimeMillis()
+            )
+            val updatedRecents = (listOf(merged) + current.recentBooks.filterNot { it.uriString == book.uriString })
+                .take(20)
+            prefs[Keys.READER_PREFS] = json.encodeToString(
+                current.copy(currentBookUri = merged.uriString, recentBooks = updatedRecents)
+            )
+        }
+    }
+
+    suspend fun updateBookProgress(
+        uriString: String,
+        pageIndex: Int,
+        scrollItemIndex: Int,
+        scrollItemOffset: Int,
+        totalPages: Int
+    ) {
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
+            val existing = current.recentBooks.firstOrNull { it.uriString == uriString } ?: return@edit
+            val updated = existing.copy(
+                pageIndex = pageIndex.coerceAtLeast(0),
+                scrollItemIndex = scrollItemIndex.coerceAtLeast(0),
+                scrollItemOffset = scrollItemOffset.coerceAtLeast(0),
+                totalPages = totalPages.coerceAtLeast(existing.totalPages),
+                lastOpenedAt = System.currentTimeMillis()
+            )
+            val updatedRecents = current.recentBooks.map {
+                if (it.uriString == uriString) updated else it
+            }
+            prefs[Keys.READER_PREFS] = json.encodeToString(current.copy(recentBooks = updatedRecents))
+        }
+    }
+
+    suspend fun removeRecentBook(uriString: String) {
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
+            val remaining = current.recentBooks.filterNot { it.uriString == uriString }
+            val nextCurrent = if (current.currentBookUri == uriString) {
+                remaining.firstOrNull()?.uriString
+            } else {
+                current.currentBookUri
+            }
+            prefs[Keys.READER_PREFS] = json.encodeToString(
+                current.copy(currentBookUri = nextCurrent, recentBooks = remaining)
+            )
+        }
+    }
+
+    suspend fun setReaderFontSize(fontSizeSp: Int) {
+        val clamped = fontSizeSp.coerceIn(12, 28)
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
+            prefs[Keys.READER_PREFS] = json.encodeToString(current.copy(fontSizeSp = clamped))
+        }
+    }
+
+    suspend fun setPdfInvertInDark(invert: Boolean) {
+        context.dataStore.edit { prefs ->
+            val current = decodeOrDefault(prefs[Keys.READER_PREFS], ReaderPreferences())
+            prefs[Keys.READER_PREFS] = json.encodeToString(current.copy(pdfInvertInDark = invert))
         }
     }
 }

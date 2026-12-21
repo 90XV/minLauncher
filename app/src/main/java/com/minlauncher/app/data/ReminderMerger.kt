@@ -1,11 +1,10 @@
 package com.minlauncher.app.data
 
-import com.minlauncher.app.model.AppEntry
 import com.minlauncher.app.model.ReminderItem
 import java.util.Locale
 
 /**
- * Pure domain helpers for merging/sorting today's reminders and filtering apps.
+ * Pure domain helpers for merging/sorting today's reminders and formatting/sanitizing inputs.
  */
 object ReminderMerger {
 
@@ -55,17 +54,5 @@ object ReminderMerger {
         return raw.replace(Regex("[\\p{Cntrl}\\s]+"), " ")
             .trim()
             .take(maxLength)
-    }
-
-    fun filterApps(
-        allApps: List<AppEntry>,
-        hiddenApps: Set<String>,
-        query: String
-    ): List<AppEntry> {
-        val normalizedQuery = query.trim()
-        return allApps.filter { app ->
-            app.componentKey !in hiddenApps &&
-                (normalizedQuery.isEmpty() || app.label.contains(normalizedQuery, ignoreCase = true))
-        }
     }
 }

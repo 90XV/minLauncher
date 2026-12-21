@@ -1,6 +1,5 @@
 package com.minlauncher.app.data
 
-import com.minlauncher.app.model.AppEntry
 import com.minlauncher.app.model.ReminderItem
 import com.minlauncher.app.model.ReminderSource
 import org.junit.Assert.assertEquals
@@ -38,18 +37,6 @@ class ReminderSortFilterTest {
         assertEquals("14:30", ReminderMerger.formatMinutes(14 * 60 + 30, is24Hour = true))
         assertEquals("2:30 PM", ReminderMerger.formatMinutes(14 * 60 + 30, is24Hour = false))
         assertEquals("12:05 AM", ReminderMerger.formatMinutes(5, is24Hour = false))
-    }
-
-    @Test
-    fun filterApps_excludesHiddenAndMatchesCaseInsensitive() {
-        val apps = listOf(
-            AppEntry("a/1", "a", "1", "Calendar"),
-            AppEntry("b/1", "b", "1", "Camera"),
-            AppEntry("c/1", "c", "1", "Phone")
-        )
-
-        val filtered = ReminderMerger.filterApps(apps, hiddenApps = setOf("b/1"), query = "ca")
-        assertEquals(listOf("Calendar"), filtered.map { it.label })
     }
 
     @Test

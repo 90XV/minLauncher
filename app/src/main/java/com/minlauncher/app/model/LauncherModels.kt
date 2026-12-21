@@ -62,5 +62,7 @@ data class LauncherPreferences(
     val pinnedSlots: Map<Int, String> = emptyMap(),
     val hiddenApps: Set<String> = emptySet(),
     val localLaunchCounts: Map<String, Int> = emptyMap(),
-    val localReminders: List<ReminderItem> = emptyList()
+    val localReminders: List<ReminderItem> = emptyList(),
+    val installedAddons: List<InstalledAddon> = emptyList(),
+    val readerPreferences: ReaderPreferences = ReaderPreferences()
 )

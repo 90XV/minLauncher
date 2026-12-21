@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Settings
@@ -33,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +49,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minlauncher.app.data.ReminderMerger
+import com.minlauncher.app.model.AddonId
 import com.minlauncher.app.model.AppEntry
 import com.minlauncher.app.model.ReminderItem
 import com.minlauncher.app.model.ReminderSource
+import com.minlauncher.app.model.SwipeSide
 import com.minlauncher.app.model.TopAppsMode
 import com.minlauncher.app.model.TopSlot
 import com.minlauncher.app.ui.theme.LocalMinPalette
@@ -84,7 +90,8 @@ fun HomeScreen(
     onToggleCalendarSync: (Boolean) -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onOpenUsageAccess: () -> Unit,
-    onOpenDefaultLauncher: () -> Unit
+    onOpenDefaultLauncher: () -> Unit,
+    onSetAddonPlacement: (AddonId, SwipeSide?) -> Unit
 ) {
     val palette = LocalMinPalette.current
 
@@ -234,7 +241,8 @@ fun HomeScreen(
             onRequestCalendarPermission = onRequestCalendarPermission,
             onOpenUsageAccess = onOpenUsageAccess,
             onOpenDefaultLauncher = onOpenDefaultLauncher,
-            onUnhideApp = onUnhideApp
+            onUnhideApp = onUnhideApp,
+            onSetAddonPlacement = onSetAddonPlacement
         )
     }
 }
@@ -500,6 +508,12 @@ private fun AppDrawerSection(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
+    LaunchedEffect(searchQuery) {
+        if (apps.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
+
     val alphabetIndex = remember(apps) {
         val map = linkedMapOf<Char, Int>()
         apps.forEachIndexed { index, app ->
@@ -534,6 +548,10 @@ private fun AppDrawerSection(
                     textStyle = TextStyle(
                         color = palette.primaryText,
                         fontSize = 14.sp
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(
+                        onGo = { apps.firstOrNull()?.let(onLaunchApp) }
                     ),
                     cursorBrush = SolidColor(palette.primaryText),
                     modifier = Modifier.fillMaxWidth()
@@ -588,7 +606,7 @@ private fun AppDrawerSection(
                     }
                 }
 
-                if (alphabetIndex.size > 3) {
+                if (searchQuery.isBlank() && alphabetIndex.size > 3) {
                     AlphabetRail(
                         entries = alphabetIndex,
                         onJumpTo = { targetIndex ->

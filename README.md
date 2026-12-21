@@ -30,9 +30,15 @@ Camera
 - **Clock & date** at the top. Tapping the clock opens your alarms; tapping the date opens your calendar.
 - **Today's reminders** right underneath. You can add quick local tasks directly on the home screen (with an optional `HH:MM` time), check them off, or optionally pull in today's events from your Android calendar. Completed local tasks from previous days clear automatically.
 - **8 most used apps** in a 2x4 grid. By default this runs in hybrid mode: slots you manually pin stay put, and empty slots auto-fill from Android's Usage Stats (if granted) or your launch counts inside the launcher. You can also switch to manual-only mode in settings.
-- **Scrollable text app list** at the bottom with an inline filter box and an A-Z scrubber along the right edge. Long-press any app to pin it to the top 8, hide it, open App Info, or uninstall it.
+- **Scrollable text app list** at the bottom with fuzzy search (supporting abbreviations like `ig` or `fb`, acronyms, and keyboard Go to launch the top match) and an A-Z scrubber along the right edge. Long-press any app to pin it to the top 8, hide it, open App Info, or uninstall it.
 
-Tap the small gear icon in the top-right corner to switch between **OLED Dark**, **E-ink Light**, or **System** themes, manage hidden apps, or set minLauncher as your default home app.
+Tap the small gear icon in the top-right corner to switch between **OLED Dark**, **E-ink Light**, or **System** themes, manage hidden apps, enable swipe-page add-ons, or set minLauncher as your default home app.
+
+## Add-ons
+
+By default, swiping left or right on the home screen does nothing. In **Settings -> Add-ons**, you can enable built-in pages on either the left or right swipe slot:
+
+- **Book Reader**: Opens local `.pdf` or `.epub` files via Android's file picker, supports pinch/double-tap zoom on PDFs, matches your current launcher theme (including inverted dark mode for PDFs), and remembers the exact page/chapter and scroll position so your book is ready whenever you swipe over.
 
 ## Permissions & privacy
 
